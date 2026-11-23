@@ -2195,7 +2195,7 @@
         "type": "function",
         "z": "b2a31b5d212f1d33",
         "name": "Light integral",
-        "func": "// reolution should be in hours\n\nlet readings = msg.payload;\n\nlet lastDate = new Date(readings[readings.length-1]['timestamp']);\nlet phantomDate = new Date(lastDate);\nphantomDate.setTime(phantomDate.getTime() + 60 * 1000);\nlet phantomReading = {\n    'reading': 0,\n    'timestamp': phantomDate.toDateString()\n}\n\nlet integral = 0;\nlet d1, d2, val, delta;\nfor (let i = 0; i < readings.length-1; i++) {\n    d1 = new Date(readings[i]['timestamp']).getTime();\n    d2 = new Date(readings[i+1]['timestamp']).getTime();\n    val = readings[i]['reading'];\n    delta = (d2 - d1) / (60 * 60 * 1000);\n    integral += val * delta;\n}\nmsg.payload = integral;\nreturn msg;",
+        "func": "// reolution should be in hours\n\nlet readings = msg.payload;\n\nlet lastDate = new Date(readings[readings.length-1]['timestamp']);\nlet phantomDate = new Date(lastDate);\nphantomDate.setTime(phantomDate.getTime() + 60 * 1000);\nlet phantomReading = {\n    'reading': 0,\n    'timestamp': phantomDate.toDateString()\n}\n\nlet integral = 0;\nlet d1, d2, val, delta;\nfor (let i = 0; i < readings.length-1; i++) {\n    d1 = new Date(readings[i]['timestamp']).getTime();\n    d2 = new Date(readings[i+1]['timestamp']).getTime();\n    val = readings[i]['reading'];\n    delta = (d2 - d1) / (60 * 60 * 1000);\n    integral += val * delta;\n}\nmsg.payload = integral.toFixed(2);;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
