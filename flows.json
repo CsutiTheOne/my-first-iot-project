@@ -42,7 +42,7 @@
                 "4e053400dcc03701",
                 "98f525a3ca664eed",
                 "97ad34a3892eacf0",
-                "6d246a6f5740f038"
+                "b3b94f0b4d2269d9"
             ]
         ]
     },
@@ -106,6 +106,18 @@
         "wires": [
             [
                 "7faa84fabfc9b81b"
+            ]
+        ]
+    },
+    {
+        "id": "6938f1452b93dbfe",
+        "type": "junction",
+        "z": "552bef9e8447924e",
+        "x": 900,
+        "y": 980,
+        "wires": [
+            [
+                "d9f9b7f9a84ead72"
             ]
         ]
     },
@@ -771,7 +783,7 @@
         "name": "",
         "group": "748627a97692d459",
         "label": "",
-        "order": 5,
+        "order": 6,
         "width": 0,
         "height": 0,
         "options": [
@@ -933,7 +945,7 @@
         "z": "552bef9e8447924e",
         "ui": "9bbb9fe0fe9e5721",
         "name": "",
-        "x": 210,
+        "x": 150,
         "y": 800,
         "wires": [
             [
@@ -1001,7 +1013,8 @@
         "y": 800,
         "wires": [
             [
-                "097fe7ade612891a"
+                "097fe7ade612891a",
+                "ae908163ca3ea2ec"
             ]
         ]
     },
@@ -1030,7 +1043,8 @@
         "y": 860,
         "wires": [
             [
-                "097fe7ade612891a"
+                "097fe7ade612891a",
+                "ae908163ca3ea2ec"
             ]
         ]
     },
@@ -1143,7 +1157,7 @@
         "type": "ui-text",
         "z": "552bef9e8447924e",
         "group": "748627a97692d459",
-        "order": 4,
+        "order": 5,
         "width": 0,
         "height": 0,
         "name": "nextAlarmIn",
@@ -1373,7 +1387,7 @@
         "winHide": false,
         "oldrc": false,
         "name": "Led sunrise",
-        "x": 1530,
+        "x": 1690,
         "y": 280,
         "wires": [
             [],
@@ -1391,7 +1405,7 @@
         ],
         "linkType": "static",
         "timeout": "30",
-        "x": 1130,
+        "x": 1290,
         "y": 280,
         "wires": [
             [
@@ -1411,7 +1425,7 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 1310,
+        "x": 1470,
         "y": 280,
         "wires": [
             [
@@ -1443,9 +1457,9 @@
         "id": "b343badb03870025",
         "type": "comment",
         "z": "552bef9e8447924e",
-        "name": "UI and control of alarm schedule",
+        "name": "UI and control of alarm settings",
         "info": "",
-        "x": 470,
+        "x": 230,
         "y": 740,
         "wires": []
     },
@@ -1507,6 +1521,144 @@
         "wires": [
             [
                 "f52bdd0175e7a595"
+            ]
+        ]
+    },
+    {
+        "id": "af47e6c6ab3417c6",
+        "type": "ui-switch",
+        "z": "552bef9e8447924e",
+        "name": "",
+        "label": "LED sunrise",
+        "group": "748627a97692d459",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "passthru": false,
+        "decouple": false,
+        "topic": "topic",
+        "topicType": "msg",
+        "style": "",
+        "className": "",
+        "layout": "row-left",
+        "clickableArea": "switch",
+        "onvalue": "true",
+        "onvalueType": "bool",
+        "onicon": "",
+        "oncolor": "",
+        "offvalue": "false",
+        "offvalueType": "bool",
+        "officon": "",
+        "offcolor": "",
+        "x": 950,
+        "y": 900,
+        "wires": [
+            [
+                "d7466132e86617c9",
+                "d9f9b7f9a84ead72"
+            ]
+        ]
+    },
+    {
+        "id": "ae908163ca3ea2ec",
+        "type": "postgresql",
+        "z": "552bef9e8447924e",
+        "name": "",
+        "query": "SELECT value \nFROM settings \nWHERE key = 'ledSunrise';\n\n",
+        "postgreSQLConfig": "3e8160c123cc6ffc",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 530,
+        "y": 880,
+        "wires": [
+            [
+                "9a62bb937e98a8dc"
+            ]
+        ]
+    },
+    {
+        "id": "9a62bb937e98a8dc",
+        "type": "function",
+        "z": "552bef9e8447924e",
+        "name": "Query to form data",
+        "func": "let val = msg.payload[0].value == \"true\";\n\nmsg.payload = val;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 730,
+        "y": 880,
+        "wires": [
+            [
+                "af47e6c6ab3417c6",
+                "6938f1452b93dbfe"
+            ]
+        ]
+    },
+    {
+        "id": "d7466132e86617c9",
+        "type": "postgresql",
+        "z": "552bef9e8447924e",
+        "name": "",
+        "query": "update settings\nset value = {{{msg.payload}}}\nwhere key = 'ledSunrise';",
+        "postgreSQLConfig": "3e8160c123cc6ffc",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 1150,
+        "y": 900,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "d9f9b7f9a84ead72",
+        "type": "change",
+        "z": "552bef9e8447924e",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "ledSunrise",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1200,
+        "y": 980,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b3b94f0b4d2269d9",
+        "type": "switch",
+        "z": "552bef9e8447924e",
+        "name": "",
+        "property": "ledSunrise",
+        "propertyType": "global",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 1110,
+        "y": 280,
+        "wires": [
+            [
+                "6d246a6f5740f038"
             ]
         ]
     },
