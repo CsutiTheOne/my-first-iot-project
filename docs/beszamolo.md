@@ -16,7 +16,43 @@ A félév során egy otthoni automatizációkat megvalósító IOT projektet jel
 
 ## Megvalósítás
 
-### Áttekintés
+### Használt Eszközök
+
+#### Raspberry PI
+
+Az automatizációkat vezérlő központi, IOT szerver. 
+
+**Node-Red:** Az automatizációk összehangolására Node-Red mellett döntöttem, ami egy eredetileg IBM által fejlesztett, ma már nyílt forráskódú, (többynire) vizuális programozást támogató fejlesztői eszköz hardver eszközök, internetes szolgáltatások és APIk összehangolására. Telepítés után a helyi hálózaton, böngészőből érhető el a node-red fejlesztői felülete.
+
+PI futtat továbbá egy PostreSQL adatbázist és Mosquitto MQTT broker-t a az üzenetek kezelésére.
+
+Node-Red böngészős feléületén kívül a PI SSH-n keresztül érhető el.
+
+#### Felhasználói számítógép
+
+A saját felhasználói számítógépem hajtja végre az ébresztő hangos részét. A korábbi projektek során megvalósított spotify vezérlést egy shell szkript valósítja meg. IOT kompatibilissé tételhez ennek a szkriptnek az elindítására hoztam létre Python nyelven egy deamon-t, ami figyeli a beérkező MQTT üzeneteket.
+
+**Számítógép automatikus felébresztése:** Említésre érdemes, hogy eredetileg Wake On Lan technológiával terveztem megvalósítani a számítógép automatikus ébresztését, hogy az aztán tudjon fülelni az üzenetekre. A kollégiumi hálózaton azonban ezek WOL üzenetek nem keltették fel a számítógépet így stratégiát váltottam: rtcwake program segítségével a gép egy előre beállított időben felébreszthető. PI-n megvalósítottam egy NEXT nevű MQTT topic-ot, amin keresztül lekérdezhető, hogy a következő ébresztőhöz mikor kell felébrednie a számítógépnek. Ez a következő ébredési időpontot a gépem minden alvó állapotba lépés előtt lekérdezi és beállítja.
+
+#### RGB ledszalag
+
+#### Fényérzékelő
+
+Az ambiens fény méréséhez egy photoresistort kötöttem össze egy ESP8266 mikrovezérlővel. A vezérlő felprogramozás után 10 percenként kiolvassa a photoresistor által mért feszültséget, ezt egy százalékos értékre alakítja, és ezt a mért fény %-ot küldi MQTT-n a PI-nek.
+
+![Fényérzékelő kapcsolás](./res/light_sensor.png)
+
+#### Vízszint érzékelő
+
+Mivel a vízszint érzékelőnek csak azt kell megállapítani, hogy a tartályban a víz tele/félig/üresen van, szofisztikált szenzorok helyett a tartályban az érzékelést 3 különböző magasságban elhelyezett vezetékkel oldom meg: 1 közös anode, 1 magasan és 1 alacsonyan elhelyezett cathode. A vezetékek között az áramkört a víz zárja be, amennyiben elégséges mennyiségű van benne. A vezetékeket egy ESP8266 mikrovezérlővel kötöttem össze, amit felprogramozva diszkrét időkben elvégez egy rövid mérést (elektrolízis minimalizálása érdekében), a megállapított vízszintet pedig MQTT-n keresztül elküldi a PI-nek.
+
+![Vízszint érzékelő kapcsolás](./res/water_level_sensor.png)
+
+### UI
+
+
+
+### Eszközök és szolgáltatásaik áttekintése
 
 ```mermaid
 flowchart LR
@@ -38,23 +74,14 @@ flowchart LR
     PI -->|Email notifications| INTERNET
 ```
 
-### Eszközök
-
-#### Raspberry PI
-
-#### Felhasználói számítógép
-
-#### RGB ledszalag
-
-#### Fényérzékelő
-
-#### Vízszint érzékelő
 
 
 
 ### Kommunikáció
 
 BLE, MQTT
+
+### Adatbázis 
 
 ### 
 
