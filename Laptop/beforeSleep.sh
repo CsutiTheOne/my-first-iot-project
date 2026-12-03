@@ -1,0 +1,1 @@
+mosquitto_pub -h 10.180.130.2 -p 1883 -t "home/pi/alarm/next" -m "";
