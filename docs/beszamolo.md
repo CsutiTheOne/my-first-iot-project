@@ -16,7 +16,7 @@ A félév során egy otthoni automatizációkat megvalósító IOT projektet jel
 
 ## Megvalósítás
 
-### Használt Eszközök
+### Eszközök
 
 #### Raspberry PI
 
@@ -32,9 +32,15 @@ Node-Red böngészős feléületén kívül a PI SSH-n keresztül érhető el.
 
 A saját felhasználói számítógépem hajtja végre az ébresztő hangos részét. A korábbi projektek során megvalósított spotify vezérlést egy shell szkript valósítja meg. IOT kompatibilissé tételhez ennek a szkriptnek az elindítására hoztam létre Python nyelven egy deamon-t, ami figyeli a beérkező MQTT üzeneteket.
 
-**Számítógép automatikus felébresztése:** Említésre érdemes, hogy eredetileg Wake On Lan technológiával terveztem megvalósítani a számítógép automatikus ébresztését, hogy az aztán tudjon fülelni az üzenetekre. A kollégiumi hálózaton azonban ezek WOL üzenetek nem keltették fel a számítógépet így stratégiát váltottam: rtcwake program segítségével a gép egy előre beállított időben felébreszthető. PI-n megvalósítottam egy NEXT nevű MQTT topic-ot, amin keresztül lekérdezhető, hogy a következő ébresztőhöz mikor kell felébrednie a számítógépnek. Ez a következő ébredési időpontot a gépem minden alvó állapotba lépés előtt lekérdezi és beállítja.
+**Számítógép automatikus felébresztése:** Említésre érdemes, hogy eredetileg Wake On Lan technológiával terveztem megvalósítani a számítógép automatikus ébresztését, hogy az aztán tudjon fülelni az üzenetekre. A kollégiumi hálózaton azonban ezek WOL üzenetek nem keltették fel a gépet, így stratégiát váltottam: rtcwake program segítségével a gép egy előre beállított időben felébreszthető. PI-n megvalósítottam egy NEXT nevű MQTT topic-ot, amin keresztül lekérdezhető, hogy a következő ébresztőhöz mikor kell felébrednie. Ezt a következő ébredési időpontot a gépem minden alvó állapotba lépés előtt lekérdezi és beállítja.
 
 #### RGB ledszalag
+
+Egyszerű RGB 12V-os ledszalag, egy bluetooth-on keresztül vezérelhető, ELK-BLEDOM (kínai) tápegységgel. A vezérlőhöz az interneten gyártói nem, de mások által visszefejtett dokumentáció a működéséről elérhető.
+
+Példa: [ELK-BLEDDM Bluetooth LE protocol](https://github.com/elkhayder/ELK_BLEDOM)
+
+A vezérléshez használt UUID-k ismeretében készítettem egy python szkriptet, ami parancssorból futtatva argumentumaként átveszi az eszköz MAC címét, és a végrehajtani kívánt vezérlést: ki/be kapcsolás & fényerő állítás mellett, egy ilyen vezérlési művelet a napkelte szimulálása állítható végrehajtási idővel. Ezt a python szkriptet meg lehet hívni node-red-ből, az ébresztő automatizációhoz való bekötésbe.
 
 #### Fényérzékelő
 
@@ -44,13 +50,9 @@ Az ambiens fény méréséhez egy photoresistort kötöttem össze egy ESP8266 m
 
 #### Vízszint érzékelő
 
-Mivel a vízszint érzékelőnek csak azt kell megállapítani, hogy a tartályban a víz tele/félig/üresen van, szofisztikált szenzorok helyett a tartályban az érzékelést 3 különböző magasságban elhelyezett vezetékkel oldom meg: 1 közös anode, 1 magasan és 1 alacsonyan elhelyezett cathode. A vezetékek között az áramkört a víz zárja be, amennyiben elégséges mennyiségű van benne. A vezetékeket egy ESP8266 mikrovezérlővel kötöttem össze, amit felprogramozva diszkrét időkben elvégez egy rövid mérést (elektrolízis minimalizálása érdekében), a megállapított vízszintet pedig MQTT-n keresztül elküldi a PI-nek.
+Mivel a vízszint érzékelőnek csak azt kell megállapítani, hogy a tartályban a víz tele/félig/üresen van, szofisztikált szenzorok helyett a tartályban az érzékelést 3 különböző magasságban elhelyezett vezetékkel oldom meg: 1 közös anode, 1 magasan és 1 alacsonyan elhelyezett cathode. A vezetékek között az áramkört a víz zárja be, amennyiben elégséges mennyiségű van benne. A vezetékeket egy ESP8266 mikrovezérlővel kötöttem össze, amit felprogramozva diszkrét időnként egy rövid mérést (elektrolízis minimalizálása érdekében) végez. A megállapított vízszintet pedig MQTT-n keresztül elküldi a PI-nek.
 
 ![Vízszint érzékelő kapcsolás](./res/water_level_sensor.png)
-
-### UI
-
-
 
 ### Eszközök és szolgáltatásaik áttekintése
 
@@ -75,14 +77,56 @@ flowchart LR
 ```
 
 
-
-
 ### Kommunikáció
 
-BLE, MQTT
+A led szalag vezérlése bluetooth low energy protokollon keresztül, Rasperry PI által törtnéik. A többi eszköt a lokális hálózaton belül MQTT üzenetekkel kommunikál. Az MQTT broker a PI-n fut.
+
+**MQTT Topicok:**
+```text
+Raspberry Pi (IoT szerver)
+├── home/sensors/
+│   ├── olla_1    – A víztartály mért vízszintje (0: üres, 1: alacsony, 2: magas)
+│   └── light     – A mért fényintenzitás százalékban (0–100(%))
+└── home/pc/alarm/
+    └── next      – A következő ébresztési időpont lekérdezése
+
+Laptop
+└── home/pc/alarm/
+    ├── start     – Az ébresztő elindítása
+    ├── stop      – Az ébresztő leállítása
+    └── next      – A következő ébresztési időpont fogadása
+```
+
+
 
 ### Adatbázis 
 
-### 
+A perzisztencia garantálásáért, adatok kényelmes eléréséért, aggregációs műveletek előre implementáltsága miatt döntöttem egy adatbázis bevezetése mellett.
 
-## 
+2 adatbázis táblát vezettem be.
+- Settings: A perziszensen tárolni kívánt beállításoknak (pl. ébresztő beosztása)
+- sensors_readings: A szenzor mérések rögzítésére.
+
+#### `sensor_readings`
+
+| Mező | Adattípus | Leírás |
+|---|---|---|
+| `id` | Integer | A mérés egyedi azonosítója |
+| `sensor` | String | A szenzor azonosító neve |
+| `reading` | Float | A szenzor által mért érték |
+| `timestamp` | Timestamp | A mérés időpontja |
+
+#### `settings`
+
+| Mező | Adattípus | Leírás |
+|---|---|---|
+| `id` | Integer | A beállítás egyedi azonosítója |
+| `key` | String | A beállítás azonosító neve |
+| `value` | String | Egyszerű konfigurációs érték |
+| `json_value` | JSONB | Összetett konfigurációs érték |
+
+### UI
+
+Node-red az automatizációk kezelésén felül, dashboards2 pluginnal kiegészíthető, hogy böngészőből elérhető felhasználói felület megjelenítését is kezelje. Ezzel a pluginnal közvetlenül az automatizációk részeként tudtam a felületet megvalósítani, ami a node-red kényelmes vizuális programozása mellett még az információ áramlását is megkönnyítette.
+
+![UI](./res/ui.png)
