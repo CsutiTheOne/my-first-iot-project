@@ -10,11 +10,35 @@ A félév során egy otthoni automatizációkat megvalósító IOT projektet jel
 
 - **IOT Ébresztő:** A számítógépem egy beállított időben magától felébred, elindít egy spotify lejátszási listát és fokozatosan növeli a hangerőt. Emellett egy rgb ledszalag színét és fényességét fokozatosan állítva az ébresztő egy napfelkeltét szimulál. *Megjegyzés: Spotify és hangerő vezérlés egy régi projektem része, az önlab csak ennek az IOT-ba illesztésével és a led szalag vezérlésére terjed ki.* 
 - **Vízszint érzékelő tartályban:** Egy (akár növény öntözésre is használható) vizes tartályban a vízszint egyszerű (üres, félig, teli) mérése. Ha a tartály kiürült az automatizáció emailben értesítést küld.
-- **Fény érzékelés:** Egy photoresistor segítségével a környezeti fény mérését, a mért értékek aggregálását megvalósító automatizáció. Az aggregált értékek alapján beállítható, hogy az automatizáció emailben emaiben értesítést küldjön túl sok/túl kevés fény esetén.
+- **Fény érzékelés:** Egy photoresistor segítségével a környezeti fény mérését, a mért értékek aggregálását megvalósító automatizáció. Az aggregált értékek alapján beállítható, hogy az automatizáció emailben emaiben értesítést küldjön túl sok/kevés fény esetén.
 
 **Kiegészítő feladatok az automatizációkhoz:** A konkrét feladatok végrehajtásán kívül további feladat egy felhasználói felület elkészítése, amin keresztül elérhetőek az automaticáziók beállításai és a szenzorok méréseinek megjelenítése.
 
+**Motiváció:** Az IOT ébresztővel általánosan a hétköznapi reggeleket szeretném kellemesebbé tenni. A fény és vízszint érzékelő hátterében pedig a saját házi növényeim gondozásának technológiával való segítése áll.
+
 ## Megvalósítás
+
+### Eszközök és szolgáltatásaik áttekintése
+
+```mermaid
+flowchart LR
+    WATER["NodeMCU #1<br/>Water level sensor"]
+    LIGHT["NodeMCU #2<br/>Light level sensor"]
+
+    PI["Raspberry Pi<br/><b>IoT Server</b><br/><br/>Automation orchestration<br/>Web dashboard<br/>Data storage"]
+
+    LED["RGB LED Strip<br/>Sunrise simulation"]
+    LAPTOP["Laptop<br/>Music alarm"]
+    INTERNET(["Internet"])
+
+    WATER -->|Water level readings| PI
+    LIGHT -->|Light level readings| PI
+
+    PI -->|Color and brightness control| LED
+    PI -->|Start/stop alarm| LAPTOP
+    LAPTOP <-->|Wake-up schedule| PI
+    PI -->|Email notifications| INTERNET
+```
 
 ### Eszközök
 
@@ -27,6 +51,8 @@ Az automatizációkat vezérlő központi, IOT szerver.
 PI futtat továbbá egy PostreSQL adatbázist és Mosquitto MQTT broker-t a az üzenetek kezelésére.
 
 Node-Red böngészős feléületén kívül a PI SSH-n keresztül érhető el.
+
+**Emailes értesítések:** Itt tartom a legalkalmasabbnak megemlíteni, hogy az emailben történő értesítések megvalósítására szintén egy egyszerű python szkriptet hoztam létre, ami argumentumként veszi át az email szövegét. A tárgya mindig *Sensor notification*. Gmail a szolgáltató, a szkript google API key-el használhatja, és mindig saját magamnak küldi el.
 
 #### Felhasználói számítógép
 
@@ -54,28 +80,6 @@ Mivel a vízszint érzékelőnek csak azt kell megállapítani, hogy a tartályb
 
 ![Vízszint érzékelő kapcsolás](./res/water_level_sensor.png)
 
-### Eszközök és szolgáltatásaik áttekintése
-
-```mermaid
-flowchart LR
-    WATER["NodeMCU #1<br/>Water level sensor"]
-    LIGHT["NodeMCU #2<br/>Light level sensor"]
-
-    PI["Raspberry Pi<br/><b>IoT Server</b><br/><br/>Automation orchestration<br/>Web dashboard<br/>Data storage"]
-
-    LED["RGB LED Strip<br/>Sunrise simulation"]
-    LAPTOP["Laptop<br/>Music alarm"]
-    INTERNET(["Internet"])
-
-    WATER -->|Water level readings| PI
-    LIGHT -->|Light level readings| PI
-
-    PI -->|Color and brightness control| LED
-    PI -->|Start/stop alarm| LAPTOP
-    LAPTOP <-->|Wake-up schedule| PI
-    PI -->|Email notifications| INTERNET
-```
-
 
 ### Kommunikáció
 
@@ -101,7 +105,8 @@ Laptop
 
 ### Adatbázis 
 
-A perzisztencia garantálásáért, adatok kényelmes eléréséért, aggregációs műveletek előre implementáltsága miatt döntöttem egy adatbázis bevezetése mellett.
+Projektemben az adatbázisnak nincsen nagy súlya, pusztán a perzisztenciát garantálja, mind a felhasználói beállítások mind a beérkező szenzor mérések számára.
+További előnye az aggregációs műveletek előre implementáltsága és az adatok elérése kényelmes, deklaratív módon.
 
 2 adatbázis táblát vezettem be.
 - Settings: A perziszensen tárolni kívánt beállításoknak (pl. ébresztő beosztása)
@@ -130,3 +135,33 @@ A perzisztencia garantálásáért, adatok kényelmes eléréséért, aggregáci
 Node-red az automatizációk kezelésén felül, dashboards2 pluginnal kiegészíthető, hogy böngészőből elérhető felhasználói felület megjelenítését is kezelje. Ezzel a pluginnal közvetlenül az automatizációk részeként tudtam a felületet megvalósítani, ami a node-red kényelmes vizuális programozása mellett még az információ áramlását is megkönnyítette.
 
 ![UI](./res/ui.png)
+
+### Automatizálási folyamatok
+
+Node-Red-ben minden eszközhöz 1-1 külön automatizációs flow-t vezettem be, kiegészítve egy közös flow-val ami pár globális változót és alapbeállítást inícalizál.
+
+A megvalósított automatizációk fő funkcióit a teljesség igénye nélkül alább részletezem.
+
+#### Ébresztő
+
+1. A beállított időben indul. Hogy a gépnek biztosan tudjon fülelni az indítási üzenetre 2 percet vár.
+2. MQTT-n keresztül elküldi a START üzenetet a számítógépnek. Az ébresztős hangos végrehajtását innen már a gépen futó daemon végzi.
+3. Végül a már részletezett BLE vezérlő python szkriptet futtatja napfelkeltét szimuláltató argumentumokkal.
+
+#### Vízszint érzékelő
+
+1. MCU felől fogadott MQTT üzenetre indul, ami tartalmazza a mért értéket.
+2. Ezt a mérést eltárolja adatbáziban. Ez a beszúrás váltja ki a UI-on látható grafikon frissítését is.
+3. Az eltárolással párhuzamosan ha a mért érték 0 ÉS ez eltér a korábbiaktól, emailes értesítést küld.
+
+#### Fényérzékelő
+
+1. MCU felől fogadott MQTT üzenetre indul, ami tartalmazza a mért értéket.
+2. Ezt a mérést eltárolja adatbáziban. Ez a beszúrás váltja ki a UI-on látható grafikon frissítését is.
+3. A beérkezett üzenetre a fentivel párhuzamosan elvégez egy kiértékelést is (lásd lentebb), aminek eredményeképp továbbadja a UI-nak, hogy a fény mennyisége megfelelő-e vagy sem.
+
+**Fénymennyiség kiértékelése:** Mivel a mérési értékek a napciklussal fluktuálnak, egy aggregáció alapul vétele mellett döntöttem. Némi kutatás után azt találtam, hogy a növényeket érő fényt egy *daily light integral* nevezetű mértékkel mérik, és miután szembesültem, hogy ehhez jóval szofisztikáltabb műszerek kellenek, azon kompromisszum mellett döntöttem, hogy a mért fény százalék, 1 héten keresztüli görbe alatti területét számítom ki.
+
+Ezt az integrált utána öszevetettem egy beállítható határértékkel. A határértékek kiszámításához egy nagyon részletes, de fizetős növény információs API adta az inspirációt, ott az egyes fajták fényigényét 4 kategóra egyikébe sorolják: sun, part-sun, part-shade, shade. Hogy milyen integrált adnának a szenzoromon ezek a kategórák a következő becslést hajtottam végre: Köveztlenül szemrevételeztem, hogy hány százalékot mér a szenzor laikusan napos, félig árnyékos, stb. közegben. Ezután ezeknek megfelelően felparamétereztem egy szinusz függvényt, úgy, hogy az pont egy napéjegyenlőségkori 1 napciklusnyi szenzor olvasást utánozzon a feltételezett módon megvilágított környezetben.
+
+Ilyen felparaméterezett szinusz függvények integráljainak kiszámításával számoltam ki a döntési határait a heti fény integrál alapján történő emailes értesítéshez.
